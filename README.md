@@ -268,3 +268,160 @@ docker logs -f price_aggregator
 # View with timestamps
 docker logs -t price_aggregator
 ```
+
+### Example Logs
+
+#### Aggregator Statistics Log
+
+```
+[2026-02-13 10:27:50.715] [info] [10] === Aggregator Statistics ===
+[2026-02-13 10:27:50.715] [info] [10] Total Updates Processed: 828973
+[2026-02-13 10:27:50.715] [info] [10] Total Consolidations Published: 828973
+[2026-02-13 10:27:50.715] [info] [10] Average Processing Rate: 54.77 updates/sec
+[2026-02-13 10:27:50.715] [info] [10] Average Publishing Rate: 54.77 consolidations/sec
+[2026-02-13 10:27:50.715] [info] [10] Exchange Queue Sizes:
+[2026-02-13 10:27:50.715] [info] [10]   Binance: 0
+[2026-02-13 10:27:50.715] [info] [10]   Coinbase: 0
+[2026-02-13 10:27:50.715] [info] [10]   Kraken: 0
+[2026-02-13 10:27:50.715] [info] [10] Consumer Queue Sizes:
+[2026-02-13 10:27:50.715] [info] [10]   grpc_subscriber_0: 0
+[2026-02-13 10:27:50.715] [info] [10]   grpc_subscriber_1: 0
+[2026-02-13 10:27:50.715] [info] [10]   grpc_subscriber_2: 0
+[2026-02-13 10:27:50.715] [info] [10]   grpc_subscriber_3: 0
+[2026-02-13 10:27:50.715] [info] [10]   monitor_consumer: 1024
+```
+
+
+```
+# Startup
+[2026-02-13 10:27:45.123] [info] Logger initialized: aggregator
+[2026-02-13 10:27:45.124] [info] OrderBookAggregator thread started for BTCUSDT
+[2026-02-13 10:27:45.125] [info] Aggregator loop started, monitoring 3 exchanges
+
+# Exchange connection
+[2026-02-13 10:27:46.001] [info] Connected to Binance WebSocket
+[2026-02-13 10:27:46.002] [info] Subscribed to BTCUSDT order book
+
+# Shutdown
+[2026-02-13 10:30:00.000] [info] Stopping OrderBookAggregator thread for BTCUSDT...
+[2026-02-13 10:30:00.100] [info] OrderBookAggregator thread stopped for BTCUSDT
+```
+
+#### BBO (Best Bid/Offer) Stream
+
+```
+[2026-02-13 18:29:50.509] [info] [80416] [80416]   Best Bid: $66884.63 (0.1653 BTC) @ Binance
+[2026-02-13 18:29:50.509] [info] [80416] [80416]   Best Ask: $66830.00 (0.0236 BTC) @ Kraken
+[2026-02-13 18:29:50.509] [info] [80416] [80416]   Spread:   $-54.63
+[2026-02-13 18:29:50.514] [info] [80416] [80416]
+[1770978590513] BTCUSDT
+[2026-02-13 18:29:50.514] [info] [80416] [80416]   Best Bid: $66884.63 (0.1653 BTC) @ Binance
+[2026-02-13 18:29:50.514] [info] [80416] [80416]   Best Ask: $66830.00 (0.0236 BTC) @ Kraken
+[2026-02-13 18:29:50.514] [info] [80416] [80416]   Spread:   $-54.63
+```
+
+#### Full Order Book Stream
+
+```
+[2026-02-13 18:30:11.272] [info] [80515] [80515]   Bids (top 5):
+[2026-02-13 18:30:11.272] [info] [80515] [80515]     $66899.99 x 1.7934 @ Binance
+[2026-02-13 18:30:11.272] [info] [80515] [80515]     $66899.98 x 0.0004 @ Binance
+[2026-02-13 18:30:11.272] [info] [80515] [80515]     $66899.97 x 0.0004 @ Binance
+[2026-02-13 18:30:11.272] [info] [80515] [80515]     $66899.49 x 0.0002 @ Binance
+[2026-02-13 18:30:11.272] [info] [80515] [80515]     $66899.48 x 0.0662 @ Binance
+[2026-02-13 18:30:11.272] [info] [80515] [80515]   Asks (top 5):
+[2026-02-13 18:30:11.272] [info] [80515] [80515]     $66840.00 x 0.1575 @ Kraken
+[2026-02-13 18:30:11.272] [info] [80515] [80515]     $66840.50 x 0.0002 @ Kraken
+[2026-02-13 18:30:11.272] [info] [80515] [80515]     $66842.40 x 0.0001 @ Kraken
+[2026-02-13 18:30:11.272] [info] [80515] [80515]     $66845.70 x 0.0001 @ Kraken
+[2026-02-13 18:30:11.272] [info] [80515] [80515]     $66847.29 x 0.1143 @ Coinbase
+```
+
+## Benchmarks
+
+### Running Benchmarks
+
+```bash
+# Run full benchmark suite
+./run_benchmark.sh
+
+# Run individual benchmark with custom settings
+./build/benchmark --messages 100000 --exchanges 3 --capacity 2048
+
+# High load test
+./build/benchmark --messages 1000000
+
+# Stress test with small queue
+./build/benchmark --capacity 512 --messages 50000
+```
+
+### Benchmark Suites
+
+| Benchmark | Description | Default Messages |
+|-----------|-------------|------------------|
+| Raw SPSC | Single queue enqueue/dequeue performance | 100K |
+| Queue Cluster | Multi-producer SPSC cluster | 100K |
+| Full System | End-to-end with aggregator | 100K |
+
+### Performance Metrics
+
+The benchmark measures:
+
+- **Throughput**: Messages processed per second
+- **Latency**: Enqueue, dequeue, and end-to-end latency (μs)
+  - Min, Avg, P50, P95, P99, Max
+
+### Benchmark Results
+
+#### Test 1: Default (100K messages, 3 exchanges)
+
+| Metric | Value |
+|--------|-------|
+| **Raw SPSC Throughput** | 179,856 msg/sec |
+| Enqueue P50 | 0.10 μs |
+| Dequeue P50 | 0.70 μs |
+| **Queue Cluster Throughput** | 606,061 msg/sec (202,020/exchange) |
+| E2E Latency P99 | 4.10 μs |
+| **Full System Throughput** | 31,279 consolidations/sec |
+| Consumer Latency P99 | 28.10 μs |
+
+#### Test 2: High Load (1M messages, 3 exchanges)
+
+| Metric | Value |
+|--------|-------|
+| **Raw SPSC Throughput** | 182,382 msg/sec |
+| Enqueue P50 | 0.10 μs |
+| Dequeue P50 | 0.70 μs |
+| **Queue Cluster Throughput** | 616,903 msg/sec (205,634/exchange) |
+| E2E Latency P99 | 4.10 μs |
+| **Full System Throughput** | 31,176 consolidations/sec |
+| Consumer Latency P99 | 25.40 μs |
+
+#### Test 3: Many Exchanges (100K messages, 5 exchanges)
+
+| Metric | Value |
+|--------|-------|
+| **Queue Cluster Throughput** | 602,410 msg/sec (200,803/exchange) |
+| E2E Latency P99 | 5.00 μs |
+| **Full System Throughput** | 20,488 consolidations/sec |
+| Consumer Latency P99 | 58.60 μs |
+
+#### Test 4: Small Queue (50K messages, capacity=512)
+
+| Metric | Value |
+|--------|-------|
+| **Raw SPSC Throughput** | 182,482 msg/sec |
+| **Queue Cluster Throughput** | 595,238 msg/sec |
+| E2E Latency P99 | 4.60 μs |
+| **Full System Throughput** | 31,827 consolidations/sec |
+| Consumer Latency P99 | 13.70 μs |
+
+### Configuration Options
+
+| Option | Description | Default |
+|--------|-------------|---------|
+| `--messages` | Number of messages to process | 100000 |
+| `--exchanges` | Number of exchange producers | 3 |
+| `--capacity` | SPSC queue capacity | 2048 |
+| `--no-latency` | Skip latency measurement | false |
+| `--verbose` | Verbose output | false |
