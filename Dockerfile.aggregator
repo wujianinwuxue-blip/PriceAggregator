@@ -1,0 +1,70 @@
+# Multi-stage build for C++ aggregator service
+FROM ubuntu:22.04 as builder
+
+# Install build dependencies
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
+    build-essential \
+    cmake \
+    git \
+    pkg-config \
+    libssl-dev \
+    libboost-system-dev \
+    libprotobuf-dev \
+    protobuf-compiler \
+    libgrpc++-dev \
+    libgrpc-dev \
+    protobuf-compiler-grpc \
+    libjsoncpp-dev \
+    libwebsocketpp-dev \
+    libspdlog-dev \
+    libgtest-dev \
+    libgmock-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set working directory
+WORKDIR /app
+
+# Copy source code
+COPY . .
+
+# Build the project
+RUN mkdir -p build && cd build && \
+    cmake -DCMAKE_BUILD_TYPE=Release .. && \
+    make -j$(nproc) aggregator
+
+# Runtime stage
+FROM ubuntu:22.04
+
+# Install runtime dependencies and utilities for health checks
+RUN apt-get update && apt-get install -y \
+    libssl3 \
+    libboost-system1.74.0 \
+    libprotobuf23 \
+    libgrpc++1 \
+    libjsoncpp25 \
+    libspdlog1 \
+    libfmt8 \
+    libstdc++6 \
+    net-tools \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy built binary and config from builder
+COPY --from=builder /app/build/aggregator /usr/local/bin/aggregator
+COPY --from=builder /app/config /etc/aggregator/config
+
+# Make binary executable
+RUN chmod +x /usr/local/bin/aggregator
+
+# Create working directory and logs directory
+WORKDIR /app
+RUN mkdir -p logs && chmod 777 logs
+
+# Expose gRPC port
+EXPOSE 50051
+
+# Health check - verify gRPC port is listening
+HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=3 \
+    CMD netstat -an | grep 50051 | grep LISTEN || exit 1
+
+# Run the aggregator service with config
+CMD ["aggregator", "--config=/etc/aggregator/config/aggregator.conf"]

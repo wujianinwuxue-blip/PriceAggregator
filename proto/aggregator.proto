@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+package aggregator;
+
+// Represents a single price level in the order book
+message PriceLevel {
+  double price = 1;
+  double quantity = 2;
+  string exchange = 3;  // Source exchange for this level
+}
+
+// Consolidated order book snapshot
+message OrderBookSnapshot {
+  string symbol = 1;
+  int64 timestamp = 2;
+  repeated PriceLevel bids = 3;
+  repeated PriceLevel asks = 4;
+}
+
+// Best Bid and Offer
+message BestBidOffer {
+  string symbol = 1;
+  int64 timestamp = 2;
+  double best_bid_price = 3;
+  double best_bid_quantity = 4;
+  string best_bid_exchange = 5;
+  double best_ask_price = 6;
+  double best_ask_quantity = 7;
+  string best_ask_exchange = 8;
+  double spread = 9;
+}
+
+// Volume band information
+message VolumeBand {
+  double notional_value = 1;  // Target notional value (e.g., 1M, 5M, 10M)
+  double bid_price = 2;        // Price at which we can sell this volume
+  double ask_price = 3;        // Price at which we can buy this volume
+  double bid_volume = 4;       // Actual volume available
+  double ask_volume = 5;       // Actual volume available
+}
+
+message VolumeBands {
+  string symbol = 1;
+  int64 timestamp = 2;
+  repeated VolumeBand bands = 3;
+}
+
+// Price band information (BBO + basis points)
+message PriceBand {
+  int32 basis_points = 1;      // e.g., 50, 100, 200, 500, 1000
+  double bid_price = 2;        // BBO bid - basis points
+  double ask_price = 3;        // BBO ask + basis points
+  double bid_volume = 4;       // Volume available at this price level
+  double ask_volume = 5;       // Volume available at this price level
+}
+
+message PriceBands {
+  string symbol = 1;
+  int64 timestamp = 2;
+  double bbo_bid = 3;
+  double bbo_ask = 4;
+  repeated PriceBand bands = 5;
+}
+
+// Subscription request
+message SubscriptionRequest {
+  string symbol = 1;  // e.g., "BTCUSDT"
+}
+
+// Aggregator service definition
+service AggregatorService {
+  // Subscribe to order book updates
+  rpc SubscribeOrderBook(SubscriptionRequest) returns (stream OrderBookSnapshot);
+  
+  // Subscribe to best bid/offer updates
+  rpc SubscribeBBO(SubscriptionRequest) returns (stream BestBidOffer);
+  
+  // Subscribe to volume bands updates
+  rpc SubscribeVolumeBands(SubscriptionRequest) returns (stream VolumeBands);
+  
+  // Subscribe to price bands updates
+  rpc SubscribePriceBands(SubscriptionRequest) returns (stream PriceBands);
+}

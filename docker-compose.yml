@@ -1,0 +1,119 @@
+version: '3.8'
+
+# Global logging template (simplifies repeated configuration)
+x-logging:
+  &default-logging
+  driver: "json-file"
+  options:
+    max-size: "5m"
+    max-file: "2"
+    compress: "true"
+    tag: "{{.Name}}_{{.ID}}"
+
+services:
+  # Aggregator service - connects to exchanges and exposes gRPC API
+  aggregator:
+    build:
+      context: .
+      dockerfile: Dockerfile.aggregator
+    container_name: price_aggregator
+    ports:
+      - "50051:50051"
+    networks:
+      - aggregator_network
+    restart: unless-stopped
+    environment:
+      - LOG_LEVEL=INFO
+      - SYMBOL=BTCUSDT
+    logging:
+      <<: *default-logging  # Inherit global configuration
+      options:
+        max-size: "10m"     # Override max file size for aggregator
+        max-file: "3"       # Override number of files to keep
+        compress: "true"
+        tag: "{{.Name}}_{{.ID}}"
+    volumes:
+      - ./logs/aggregator:/app/logs  # Application logs persistence
+    # Uncomment to override config file
+    # volumes:
+    #   - ./config/aggregator.conf:/etc/aggregator/config/aggregator.conf:ro
+
+  # BBO Client - publishes best bid/offer
+  client_bbo:
+    build:
+      context: .
+      dockerfile: Dockerfile.client
+    container_name: client_bbo
+    command: ["bbo", "aggregator:50051"]
+    depends_on:
+      aggregator:
+        condition: service_healthy
+    networks:
+      - aggregator_network
+    restart: unless-stopped
+    environment:
+      - LOG_LEVEL=INFO
+    logging: *default-logging  # Use global logging configuration directly
+    volumes:
+      - ./logs/client_bbo:/app/logs  # Client application logs persistence
+
+  # Volume Bands Client - publishes volume band prices
+  client_volume:
+    build:
+      context: .
+      dockerfile: Dockerfile.client
+    container_name: client_volume
+    command: ["volume", "aggregator:50051"]
+    depends_on:
+      aggregator:
+        condition: service_healthy
+    networks:
+      - aggregator_network
+    restart: unless-stopped
+    environment:
+      - LOG_LEVEL=INFO
+    logging: *default-logging
+    volumes:
+      - ./logs/client_volume:/app/logs
+
+  # Price Bands Client - publishes price band information
+  client_price:
+    build:
+      context: .
+      dockerfile: Dockerfile.client
+    container_name: client_price
+    command: ["price", "aggregator:50051"]
+    depends_on:
+      aggregator:
+        condition: service_healthy
+    networks:
+      - aggregator_network
+    restart: unless-stopped
+    environment:
+      - LOG_LEVEL=INFO
+    logging: *default-logging
+    volumes:
+      - ./logs/client_price:/app/logs
+
+  # Order Book Client - publishes full order book snapshots
+  client_book:
+    build:
+      context: .
+      dockerfile: Dockerfile.client
+    container_name: client_book
+    command: ["book", "aggregator:50051"]
+    depends_on:
+      aggregator:
+        condition: service_healthy
+    networks:
+      - aggregator_network
+    restart: unless-stopped
+    environment:
+      - LOG_LEVEL=INFO
+    logging: *default-logging
+    volumes:
+      - ./logs/client_book:/app/logs
+
+networks:
+  aggregator_network:
+    driver: bridge
